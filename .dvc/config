@@ -1,0 +1,9 @@
+[core]
+    remote = storage
+['remote "storage"']
+    url = ssh://ubuntu@178.154.216.83//home/ubuntu/cashback-dvc-cache
+    keyfile = C:\Users\alexk\.ssh\key
+    user = ubuntu
+    ask_password = false
+    port = 22
+    jobs = 1

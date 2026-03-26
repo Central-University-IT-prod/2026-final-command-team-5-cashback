@@ -1,0 +1,70 @@
+schema: '2.0'
+stages:
+  build_reference_merged:
+    cmd: ".venv\\Scripts\\python scripts/build_reference_merged.py\n"
+    deps:
+    - path: data/cb.csv
+      hash: md5
+      md5: 270241356fb1ca4bd64a6f220defc274
+      size: 166871053
+    - path: data/dano.xlsx
+      hash: md5
+      md5: 5259d7230c8171de39fa448e11ef284b
+      size: 54713873
+    - path: scripts/build_reference_merged.py
+      hash: md5
+      md5: 26661ff6327d17592214432f0c3bec7a
+      size: 15518
+    outs:
+    - path: data/reference_merged.csv
+      hash: md5
+      md5: 416b9940e007744dc4d6da21520f64d9
+      size: 903217030
+  train_cashback_reco:
+    cmd: ".venv\\Scripts\\python train_cashback_reco.txt\n"
+    deps:
+    - path: data/reference_merged.csv
+      hash: md5
+      md5: 416b9940e007744dc4d6da21520f64d9
+      size: 903217030
+    - path: train_cashback_reco.txt
+      hash: md5
+      md5: aa012eb1a1ea67e5052fb44797537a19
+      size: 42319
+    outs:
+    - path: artifacts/cashback_reco_bundle.joblib
+      hash: md5
+      md5: 435aed227af56f918a6374c2959544c7
+      size: 13377
+    - path: artifacts/cashback_reco_metadata.json
+      hash: md5
+      md5: 17b462a35c646e655326aa210cd61bde
+      size: 347
+    - path: artifacts/cashback_reco_metrics.json
+      hash: md5
+      md5: e1ee69afe425ce246b27e92f2693451c
+      size: 202
+    - path: artifacts/category_rate_map.csv
+      hash: md5
+      md5: 8aecc83f6f401b1d41a2049e0982a974
+      size: 772
+  train_client_budget_predictor:
+    cmd: ".venv\\Scripts\\python train_client_budget_predictor.py\n"
+    deps:
+    - path: data/reference_merged.csv
+      hash: md5
+      md5: 416b9940e007744dc4d6da21520f64d9
+      size: 903217030
+    - path: train_client_budget_predictor.py
+      hash: md5
+      md5: 31ff1e14c192fa2db07258ffe73a0d9f
+      size: 23085
+    outs:
+    - path: artifacts/client_budget_predictor_bundle.joblib
+      hash: md5
+      md5: 1379a77f3f4e492286681f3e3553ef12
+      size: 1839222
+    - path: artifacts/client_budget_predictor_metadata.json
+      hash: md5
+      md5: 54994941bc4705da2b09f984d237c345
+      size: 962

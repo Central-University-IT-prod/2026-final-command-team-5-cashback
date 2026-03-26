@@ -1,0 +1,15 @@
+# API
+fastapi
+uvicorn[standard]
+
+# Bundle load + inference (model trained elsewhere, weights in artifacts)
+joblib
+numpy
+pandas
+scipy
+# Must match training version: bundles from 1.7.2 use _fit_dtype; 1.8+ uses _fill_dtype and breaks unpickle
+scikit-learn==1.7.2
+# CPU-only to avoid nvidia-nccl-cu12 (~294 MB); same API as xgboost
+xgboost-cpu
+lightgbm
+# catboost installed in Dockerfile with --no-deps to skip graphviz/matplotlib/plotly

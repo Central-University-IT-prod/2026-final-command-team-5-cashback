@@ -1,0 +1,1055 @@
+openapi: 3.1.0
+info:
+  title: Personalized Cashback API
+  version: 0.3.0-draft
+  description: >
+    Cashback-only MVP API.
+    Backend computes personalized top-5 cashback offers on each request,
+    client selects up to 3 offers, then records spend operations and sees per-offer and total savings stats.
+servers:
+  - url: https://api.example.com
+    description: Production
+  - url: https://sandbox.api.example.com
+    description: Sandbox
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Ping
+  - name: CashbackAdmin
+  - name: CashbackClient
+  - name: Spend
+  - name: Progress
+  - name: Audit
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login user
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: User authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user profile
+      operationId: getMe
+      parameters:
+        - name: Authorization
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /api/v1/ping:
+    get:
+      tags: [Ping]
+      summary: Health check
+      operationId: ping
+      security: []
+      responses:
+        "200":
+          description: Pong
+          content:
+            application/json:
+              schema:
+                type: string
+                example: pong
+
+  /api/v1/admin/cashbacks:
+    post:
+      tags: [CashbackAdmin]
+      summary: Create cashback definition
+      operationId: createCashback
+      description: Cashback can be created with manual percent settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashbackCreateRequest"
+      responses:
+        "201":
+          description: Cashback created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cashback"
+    get:
+      tags: [CashbackAdmin]
+      summary: List cashback definitions
+      operationId: listCashbacks
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\\d{4}-\\d{2}$'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CashbackStatus"
+      responses:
+        "200":
+          description: Cashback list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Cashback"
+
+  /api/v1/admin/cashbacks/{cashbackId}:
+    get:
+      tags: [CashbackAdmin]
+      summary: Get cashback by id
+      operationId: getCashback
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+      responses:
+        "200":
+          description: Cashback card
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cashback"
+    put:
+      tags: [CashbackAdmin]
+      summary: Update cashback settings
+      operationId: updateCashback
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashbackPatchRequest"
+      responses:
+        "200":
+          description: Cashback updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cashback"
+
+  /api/v1/admin/cashbacks/{cashbackId}/status:
+    post:
+      tags: [CashbackAdmin]
+      summary: Change cashback status
+      operationId: changeCashbackStatus
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties:
+                status:
+                  $ref: "#/components/schemas/CashbackStatus"
+                reason:
+                  type: string
+                  maxLength: 256
+      responses:
+        "200":
+          description: Cashback status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cashback"
+
+  /api/v1/admin/cashbacks/{cashbackId}/budget:
+    put:
+      tags: [CashbackAdmin]
+      summary: Upsert cashback budget for period
+      operationId: upsertCashbackBudget
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashbackBudgetUpsertRequest"
+      responses:
+        "200":
+          description: Cashback budget saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashbackBudget"
+
+  /api/v1/admin/cashbacks/{cashbackId}/stats:
+    get:
+      tags: [CashbackAdmin]
+      summary: Get factual cashback stats
+      operationId: getCashbackStats
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\\d{4}-\\d{2}$'
+      responses:
+        "200":
+          description: Cashback period stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashbackStats"
+
+  /api/v1/admin/cashbacks/category-mean-scores:
+    get:
+      tags: [CashbackAdmin]
+      summary: Get mean score by cashback category
+      operationId: getCategoryMeanScores
+      responses:
+        "200":
+          description: Category mean scores with matched cashback ids
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryMeanScoreItem"
+
+  /api/v1/cashbacks:
+    get:
+      tags: [CashbackClient]
+      summary: Get top-5 personalized cashback offers
+      operationId: getCashbacks
+      description: >
+        Top-5 is hardcoded in MVP and recalculated on every call.
+        Response includes selection limit (3) and recommendationSessionId.
+        Selection endpoint must use the same recommendationSessionId to pin selected cashback percent.
+        When the ML service is used, response may include allCandidates (full scored list) and
+        perCategoryFeatureImportance (feature contributions for all candidates, same order as allCandidates).
+      parameters:
+        - $ref: "#/components/parameters/PeriodQuery"
+      responses:
+        "200":
+          description: Personalized cashback offers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalizedCashbacksResponse"
+        "409":
+          description: No available offers due to budget or status restrictions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /api/v1/cashbacks/selection:
+    post:
+      tags: [CashbackClient]
+      summary: Select up to 3 cashback offers from current top-5
+      operationId: selectCashbacks
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectCashbacksRequest"
+      responses:
+        "200":
+          description: Selection accepted with pinned cashback percents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionResponse"
+        "409":
+          description: Selection cannot be applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    get:
+      tags: [CashbackClient]
+      summary: Get selected cashback offers for client and period
+      operationId: getSelectedCashbacks
+      parameters:
+        - $ref: "#/components/parameters/PeriodQuery"
+      responses:
+        "200":
+          description: Current selection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionResponse"
+
+  /api/v1/cashbacks/{cashbackId}/spend:
+    post:
+      tags: [Spend]
+      summary: Record spend operation for selected cashback
+      operationId: spendInCashback
+      parameters:
+        - $ref: "#/components/parameters/CashbackIdPath"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpendRequest"
+      responses:
+        "200":
+          description: Spend operation recorded and stats updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpendResponse"
+        "409":
+          description: Spend cannot be applied (not selected, exhausted hard cap, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /api/v1/progress:
+    get:
+      tags: [Progress]
+      summary: Get per-cashback and total savings stats
+      operationId: getProgress
+      parameters:
+        - $ref: "#/components/parameters/PeriodQuery"
+      responses:
+        "200":
+          description: Progress stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressResponse"
+
+  /api/v1/audit/events:
+    get:
+      tags: [Audit]
+      summary: Search audit events
+      operationId: searchAuditEvents
+      parameters:
+        - $ref: "#/components/parameters/PeriodQuery"
+        - name: entityType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [cashback, cashback_budget, client_selection, spend_event]
+      responses:
+        "200":
+          description: Audit events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PeriodQuery:
+      name: period
+      in: query
+      required: true
+      schema:
+        type: string
+        pattern: '^\\d{4}-\\d{2}$'
+    CashbackIdPath:
+      name: cashbackId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        name:
+          type: string
+          maxLength: 80
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    AuthUser:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [ADMIN, USER]
+
+    AuthResponse:
+      type: object
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+        user:
+          $ref: "#/components/schemas/AuthUser"
+
+    MeResponse:
+      $ref: "#/components/schemas/AuthUser"
+
+    CashbackStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]
+
+    BudgetState:
+      type: string
+      enum: [AVAILABLE, LOW, EXHAUSTED]
+
+    SelectionState:
+      type: string
+      enum: [SELECTED, REMOVED]
+
+    Cashback:
+      type: object
+      required:
+        - cashbackId
+        - name
+        - status
+        - cashbackPercentMin
+        - cashbackPercentMax
+        - cashbackPercentDefault
+        - period
+      properties:
+        cashbackId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 80
+        engName:
+          type: string
+          maxLength: 80
+        subtitle:
+          type: string
+          maxLength: 140
+        iconUrl:
+          type: string
+          format: uri
+        status:
+          $ref: "#/components/schemas/CashbackStatus"
+        cashbackPercentMin:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentMax:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentDefault:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentSource:
+          type: string
+          enum: [MANUAL, PREDICTED]
+        cashbackPercentModelVersion:
+          type: string
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        budget:
+          $ref: "#/components/schemas/CashbackBudget"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CashbackCreateRequest:
+      type: object
+      required: [name, cashbackPercentMin, cashbackPercentMax, cashbackPercentDefault, period, budget]
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        engName:
+          type: string
+          maxLength: 80
+        subtitle:
+          type: string
+          maxLength: 140
+        iconUrl:
+          type: string
+          format: uri
+        cashbackPercentMin:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentMax:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentDefault:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentSource:
+          type: string
+          enum: [MANUAL, PREDICTED]
+          default: MANUAL
+        cashbackPercentPredictionId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        budget:
+          $ref: "#/components/schemas/CashbackBudgetUpsertRequest"
+
+    CashbackPatchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        engName:
+          type: string
+          maxLength: 80
+        subtitle:
+          type: string
+          maxLength: 140
+        iconUrl:
+          type: string
+          format: uri
+        cashbackPercentMin:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentMax:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentDefault:
+          type: number
+          minimum: 0
+          maximum: 100
+        cashbackPercentSource:
+          type: string
+          enum: [MANUAL, PREDICTED]
+        cashbackPercentPredictionId:
+          type: string
+          format: uuid
+
+    CashbackBudget:
+      type: object
+      required: [period, budgetLimit, budgetReserved, budgetSpent, budgetAvailable, hardCap, budgetState]
+      properties:
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        budgetLimit:
+          type: number
+          minimum: 0
+        budgetReserved:
+          type: number
+          minimum: 0
+        budgetSpent:
+          type: number
+          minimum: 0
+        budgetAvailable:
+          type: number
+          minimum: 0
+        hardCap:
+          type: boolean
+        budgetState:
+          $ref: "#/components/schemas/BudgetState"
+
+    CashbackBudgetUpsertRequest:
+      type: object
+      required: [period, budgetLimit]
+      properties:
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        budgetLimit:
+          type: number
+          minimum: 0
+        hardCap:
+          type: boolean
+          default: true
+
+    CashbackStats:
+      type: object
+      properties:
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        impressions:
+          type: integer
+          minimum: 0
+        selections:
+          type: integer
+          minimum: 0
+        selectionRate:
+          type: number
+        spendOperations:
+          type: integer
+          minimum: 0
+        gmvFact:
+          type: number
+        cashbackFact:
+          type: number
+        costRateFact:
+          type: number
+
+    CategoryMeanScoreItem:
+      type: object
+      required: [cat_name, mean_score]
+      properties:
+        cashback_id:
+          type: string
+          format: uuid
+          nullable: true
+        cat_name:
+          type: string
+        mean_score:
+          type: number
+
+    PersonalizedCashbacksResponse:
+      type: object
+      required: [clientId, period, recommendationSessionId, topK, selectionLimit, items]
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        recommendationSessionId:
+          type: string
+          format: uuid
+        modelVersion:
+          type: string
+        topK:
+          type: integer
+          enum: [5]
+        selectionLimit:
+          type: integer
+          enum: [3]
+        items:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/RecommendedCashbackItem"
+        allCandidates:
+          description: Full list of scored candidates from the recommendation model (category, score). Omitted when null.
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoredCategoryItem"
+        perCategoryFeatureImportance:
+          description: Per-category feature importance for all candidates (same order as allCandidates). Explains which features drove the score for each category. Omitted when null or when using stub ranking.
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryFeatureImportance"
+
+    ScoredCategoryItem:
+      type: object
+      required: [category, score]
+      properties:
+        category:
+          type: string
+        score:
+          type: number
+
+    CategoryFeatureImportance:
+      type: object
+      required: [category, featureContributions]
+      properties:
+        category:
+          type: string
+        featureContributions:
+          type: array
+          description: Top feature contributions (feature name and contribution to score), sorted by absolute contribution.
+          items:
+            $ref: "#/components/schemas/FeatureContribution"
+
+    FeatureContribution:
+      type: object
+      required: [feature, contribution]
+      properties:
+        feature:
+          type: string
+        contribution:
+          type: number
+          description: Positive increases score, negative decreases it.
+
+    RecommendedCashbackItem:
+      type: object
+      required: [cashbackId, name, predictedCashbackPercent, rank, budgetState]
+      properties:
+        cashbackId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        engName:
+          type: string
+        subtitle:
+          type: string
+        iconUrl:
+          type: string
+        predictedCashbackPercent:
+          type: number
+        predictedUserSpend:
+          type: number
+          description: Predicted user spend for this category from the recommendation model; may be null.
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 5
+        budgetState:
+          $ref: "#/components/schemas/BudgetState"
+
+    SelectCashbacksRequest:
+      type: object
+      required: [period, recommendationSessionId, cashbackIds]
+      properties:
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        recommendationSessionId:
+          type: string
+          format: uuid
+        cashbackIds:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+
+    ClientCashbackSelection:
+      type: object
+      required: [selectionId, clientId, cashbackId, period, recommendationSessionId, selectedCashbackPercent, state, selectedAt]
+      properties:
+        selectionId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        cashbackId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        recommendationSessionId:
+          type: string
+          format: uuid
+        sourceRank:
+          type: integer
+          minimum: 1
+          maximum: 5
+        selectedCashbackPercent:
+          type: number
+        state:
+          $ref: "#/components/schemas/SelectionState"
+        selectedAt:
+          type: string
+          format: date-time
+
+    SelectionResponse:
+      type: object
+      required: [clientId, period, recommendationSessionId, selectionLimit, items]
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        recommendationSessionId:
+          type: string
+          format: uuid
+        selectionLimit:
+          type: integer
+          enum: [3]
+        items:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ClientCashbackSelection"
+
+    SpendRequest:
+      type: object
+      required: [period, amountSpent]
+      properties:
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        amountSpent:
+          type: number
+          exclusiveMinimum: 0
+
+    SpendEvent:
+      type: object
+      required:
+        - spendEventId
+        - clientId
+        - cashbackId
+        - period
+        - amountSpent
+        - cashbackPercentApplied
+        - cashbackSaved
+        - spentAt
+      properties:
+        spendEventId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        cashbackId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        amountSpent:
+          type: number
+        cashbackPercentApplied:
+          type: number
+        cashbackSaved:
+          type: number
+        spentAt:
+          type: string
+          format: date-time
+
+    CashbackProgressItem:
+      type: object
+      required: [cashbackId, name, totalSpent, totalSaved, spendOperations]
+      properties:
+        cashbackId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        engName:
+          type: string
+        totalSpent:
+          type: number
+        totalSaved:
+          type: number
+        spendOperations:
+          type: integer
+          minimum: 0
+
+    ProgressTotals:
+      type: object
+      required: [totalSpent, totalSaved, spendOperations]
+      properties:
+        totalSpent:
+          type: number
+        totalSaved:
+          type: number
+        spendOperations:
+          type: integer
+          minimum: 0
+
+    SpendResponse:
+      type: object
+      required: [event, cashbackProgress, totals]
+      properties:
+        event:
+          $ref: "#/components/schemas/SpendEvent"
+        cashbackProgress:
+          $ref: "#/components/schemas/CashbackProgressItem"
+        totals:
+          $ref: "#/components/schemas/ProgressTotals"
+
+    ProgressResponse:
+      type: object
+      required: [clientId, period, totals, items]
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: '^\\d{4}-\\d{2}$'
+        totals:
+          $ref: "#/components/schemas/ProgressTotals"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashbackProgressItem"
+
+    ApiError:
+      type: object
+      required: [code, message, traceId, timestamp, path]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+        details:
+          type: object
+          nullable: true
+        fieldErrors:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              issue:
+                type: string
+              rejectedValue:
+                nullable: true
+
+    AuditEvent:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        entityType:
+          type: string
+        entityId:
+          type: string
+        action:
+          type: string
+        actorId:
+          type: string
+        beforeJson:
+          type: object
+          nullable: true
+        afterJson:
+          type: object
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time

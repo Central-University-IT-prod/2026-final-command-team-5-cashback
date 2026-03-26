@@ -1,0 +1,41 @@
+example.com {
+  @model_swagger path /docs /docs/* /openapi.json /openapi.json* /redoc /redoc/*
+  handle @model_swagger {
+    reverse_proxy model-service:8000
+  }
+
+  @model_api path /health /debug/* /v1/*
+  handle @model_api {
+    reverse_proxy model-service:8000
+  }
+
+  @swagger path /swagger-ui* /v3/api-docs* /swagger-ui.html
+  handle @swagger {
+    reverse_proxy backend:8080
+  }
+
+  @api path /api/*
+  handle @api {
+    reverse_proxy backend:8080
+  }
+
+  @grafana path /grafana /grafana/*
+  handle @grafana {
+    reverse_proxy grafana:3000
+  }
+
+  @prometheus path /prometheus /prometheus/*
+  handle @prometheus {
+    uri strip_prefix /prometheus
+    reverse_proxy prometheus:9090
+  }
+
+  @loki path /loki /loki/*
+  handle @loki {
+    reverse_proxy loki:3100
+  }
+
+  handle {
+    reverse_proxy frontend:80
+  }
+}

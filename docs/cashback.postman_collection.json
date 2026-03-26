@@ -1,0 +1,2026 @@
+{
+  "info": {
+    "name": "Personalized Cashback API (from OpenAPI)",
+    "description": "Cashback-only MVP API. Backend computes personalized top-5 cashback offers on each request, client selects up to 3 offers, then records spend operations and sees per-offer and total savings stats.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Audit",
+      "item": [
+        {
+          "name": "Search audit events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "entityType",
+                  "value": "cashback",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Audit events",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/audit/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "entityType",
+                      "value": "cashback",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Audit events",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"eventId\": \"00000000-0000-0000-0000-000000000000\",\n      \"entityType\": \"string\",\n      \"entityId\": \"string\",\n      \"action\": \"string\",\n      \"actorId\": \"string\",\n      \"beforeJson\": {},\n      \"afterJson\": {},\n      \"createdAt\": \"2026-01-01T00:00:00Z\"\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 User authenticated",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "User authenticated",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"user\": {\n    \"userId\": \"00000000-0000-0000-0000-000000000000\",\n    \"email\": \"user@example.com\",\n    \"name\": \"string\",\n    \"createdAt\": \"2026-01-01T00:00:00Z\"\n  },\n  \"tokens\": {\n    \"accessToken\": \"string\",\n    \"refreshToken\": \"string\",\n    \"tokenType\": \"Bearer\",\n    \"expiresIn\": 0\n  }\n}"
+            },
+            {
+              "name": "401 Invalid credentials",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Invalid credentials",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"string\",\n  \"message\": \"string\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get current user profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "string",
+                "description": "",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Current user",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "string",
+                    "description": "",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Current user",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"user\": {\n    \"userId\": \"00000000-0000-0000-0000-000000000000\",\n    \"email\": \"user@example.com\",\n    \"name\": \"string\",\n    \"createdAt\": \"2026-01-01T00:00:00Z\"\n  }\n}"
+            },
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "string",
+                    "description": "",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"string\",\n  \"message\": \"string\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Register new user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\",\n  \"name\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 User registered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\",\n  \"name\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "User registered",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"user\": {\n    \"userId\": \"00000000-0000-0000-0000-000000000000\",\n    \"email\": \"user@example.com\",\n    \"name\": \"string\",\n    \"createdAt\": \"2026-01-01T00:00:00Z\"\n  },\n  \"tokens\": {\n    \"accessToken\": \"string\",\n    \"refreshToken\": \"string\",\n    \"tokenType\": \"Bearer\",\n    \"expiresIn\": 0\n  }\n}"
+            },
+            {
+              "name": "409 User already exists",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/register",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\",\n  \"name\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "User already exists",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"string\",\n  \"message\": \"string\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CashbackAdmin",
+      "item": [
+        {
+          "name": "List cashback definitions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "status",
+                  "value": "draft",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback list",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "status",
+                      "value": "draft",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Cashback list",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n      \"name\": \"string\",\n      \"engName\": \"string\",\n      \"subtitle\": \"string\",\n      \"iconUrl\": \"string\",\n      \"status\": \"draft\",\n      \"cashbackPercentMin\": 0,\n      \"cashbackPercentMax\": 0,\n      \"cashbackPercentDefault\": 0,\n      \"cashbackPercentSource\": \"manual\",\n      \"cashbackPercentModelVersion\": \"string\",\n      \"period\": \"string\",\n      \"budget\": {\n        \"period\": \"string\",\n        \"budgetLimit\": 0,\n        \"budgetReserved\": 0,\n        \"budgetSpent\": 0,\n        \"budgetAvailable\": 0,\n        \"hardCap\": true,\n        \"budgetState\": \"available\"\n      },\n      \"createdAt\": \"2026-01-01T00:00:00Z\",\n      \"updatedAt\": \"2026-01-01T00:00:00Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create cashback definition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks"
+              ]
+            },
+            "description": "Cashback can be created with manual percent settings.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentPredictionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"hardCap\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Cashback created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks"
+                  ]
+                },
+                "description": "Cashback can be created with manual percent settings.\n",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentPredictionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"hardCap\": true\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Cashback created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"status\": \"draft\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentModelVersion\": \"string\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"budgetReserved\": 0,\n    \"budgetSpent\": 0,\n    \"budgetAvailable\": 0,\n    \"hardCap\": true,\n    \"budgetState\": \"available\"\n  },\n  \"createdAt\": \"2026-01-01T00:00:00Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get cashback by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                ":cashbackId"
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback card",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    ":cashbackId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Cashback card",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"status\": \"draft\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentModelVersion\": \"string\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"budgetReserved\": 0,\n    \"budgetSpent\": 0,\n    \"budgetAvailable\": 0,\n    \"hardCap\": true,\n    \"budgetState\": \"available\"\n  },\n  \"createdAt\": \"2026-01-01T00:00:00Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update cashback settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                ":cashbackId"
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentPredictionId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback updated",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    ":cashbackId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentPredictionId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Cashback updated",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"status\": \"draft\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentModelVersion\": \"string\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"budgetReserved\": 0,\n    \"budgetSpent\": 0,\n    \"budgetAvailable\": 0,\n    \"hardCap\": true,\n    \"budgetState\": \"available\"\n  },\n  \"createdAt\": \"2026-01-01T00:00:00Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Upsert cashback budget for period",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/budget",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                ":cashbackId",
+                "budget"
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period\": \"string\",\n  \"budgetLimit\": 0,\n  \"hardCap\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback budget saved",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/budget",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    ":cashbackId",
+                    "budget"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"period\": \"string\",\n  \"budgetLimit\": 0,\n  \"hardCap\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Cashback budget saved",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"period\": \"string\",\n  \"budgetLimit\": 0,\n  \"budgetReserved\": 0,\n  \"budgetSpent\": 0,\n  \"budgetAvailable\": 0,\n  \"hardCap\": true,\n  \"budgetState\": \"available\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get factual cashback stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                ":cashbackId",
+                "stats"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                }
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback period stats",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    ":cashbackId",
+                    "stats"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Cashback period stats",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"period\": \"string\",\n  \"impressions\": 0,\n  \"selections\": 0,\n  \"selectionRate\": 0,\n  \"spendOperations\": 0,\n  \"gmvFact\": 0,\n  \"cashbackFact\": 0,\n  \"costRateFact\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get category mean scores",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/category-mean-scores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                "category-mean-scores"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Category mean scores",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/category-mean-scores",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    "category-mean-scores"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Category mean scores",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "[\n  {\n    \"cashback_id\": \"00000000-0000-0000-0000-000000000000\",\n    \"cat_name\": \"Супермаркеты\",\n    \"mean_score\": 0.3746487029651533\n  },\n  {\n    \"cashback_id\": null,\n    \"cat_name\": \"Фастфуд\",\n    \"mean_score\": 0.2978664747021194\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Change cashback status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "cashbacks",
+                ":cashbackId",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"draft\",\n  \"reason\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Cashback status updated",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/cashbacks/:cashbackId/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "cashbacks",
+                    ":cashbackId",
+                    "status"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"draft\",\n  \"reason\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Cashback status updated",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n  \"name\": \"string\",\n  \"engName\": \"string\",\n  \"subtitle\": \"string\",\n  \"iconUrl\": \"string\",\n  \"status\": \"draft\",\n  \"cashbackPercentMin\": 0,\n  \"cashbackPercentMax\": 0,\n  \"cashbackPercentDefault\": 0,\n  \"cashbackPercentSource\": \"manual\",\n  \"cashbackPercentModelVersion\": \"string\",\n  \"period\": \"string\",\n  \"budget\": {\n    \"period\": \"string\",\n    \"budgetLimit\": 0,\n    \"budgetReserved\": 0,\n    \"budgetSpent\": 0,\n    \"budgetAvailable\": 0,\n    \"hardCap\": true,\n    \"budgetState\": \"available\"\n  },\n  \"createdAt\": \"2026-01-01T00:00:00Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CashbackClient",
+      "item": [
+        {
+          "name": "Get top-5 personalized cashback offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cashbacks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cashbacks"
+              ],
+              "query": [
+                {
+                  "key": "clientId",
+                  "value": "0",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Top-5 is hardcoded in MVP and recalculated on every call. Response includes selection limit (3) and recommendationSessionId. Selection endpoint must use the same recommendationSessionId to pin selected cashback percent.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Personalized cashback offers",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks"
+                  ],
+                  "query": [
+                    {
+                      "key": "clientId",
+                      "value": "0",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Top-5 is hardcoded in MVP and recalculated on every call. Response includes selection limit (3) and recommendationSessionId. Selection endpoint must use the same recommendationSessionId to pin selected cashback percent.\n",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Personalized cashback offers",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"modelVersion\": \"string\",\n  \"topK\": 5,\n  \"selectionLimit\": 3,\n  \"items\": [\n    {\n      \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n      \"name\": \"string\",\n      \"engName\": \"string\",\n      \"subtitle\": \"string\",\n      \"iconUrl\": \"string\",\n      \"predictedCashbackPercent\": 0,\n      \"rank\": 0,\n      \"budgetState\": \"available\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "409 No available offers due to budget or status restrictions",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks"
+                  ],
+                  "query": [
+                    {
+                      "key": "clientId",
+                      "value": "0",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Top-5 is hardcoded in MVP and recalculated on every call. Response includes selection limit (3) and recommendationSessionId. Selection endpoint must use the same recommendationSessionId to pin selected cashback percent.\n",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "No available offers due to budget or status restrictions",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"NO_AVAILABLE_CASHBACKS\",\n  \"message\": \"string\",\n  \"fallback\": {\n    \"type\": \"base_cashback\",\n    \"cashbackPercent\": 1\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get selected cashback offers for client and period",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cashbacks/selection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cashbacks",
+                "selection"
+              ],
+              "query": [
+                {
+                  "key": "clientId",
+                  "value": "0",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Current selection",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks/selection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks",
+                    "selection"
+                  ],
+                  "query": [
+                    {
+                      "key": "clientId",
+                      "value": "0",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Current selection",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"selectionLimit\": 3,\n  \"items\": [\n    {\n      \"selectionId\": \"00000000-0000-0000-0000-000000000000\",\n      \"clientId\": 0,\n      \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n      \"period\": \"string\",\n      \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n      \"sourceRank\": 0,\n      \"selectedCashbackPercent\": 0,\n      \"state\": \"selected\",\n      \"selectedAt\": \"2026-01-01T00:00:00Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Select up to 3 cashback offers from current top-5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "string",
+                "description": "",
+                "disabled": false
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cashbacks/selection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cashbacks",
+                "selection"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"cashbackIds\": [\n    \"00000000-0000-0000-0000-000000000000\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Selection accepted with pinned cashback percents",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "string",
+                    "description": "",
+                    "disabled": false
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks/selection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks",
+                    "selection"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"cashbackIds\": [\n    \"00000000-0000-0000-0000-000000000000\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Selection accepted with pinned cashback percents",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"selectionLimit\": 3,\n  \"items\": [\n    {\n      \"selectionId\": \"00000000-0000-0000-0000-000000000000\",\n      \"clientId\": 0,\n      \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n      \"period\": \"string\",\n      \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n      \"sourceRank\": 0,\n      \"selectedCashbackPercent\": 0,\n      \"state\": \"selected\",\n      \"selectedAt\": \"2026-01-01T00:00:00Z\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "409 Selection cannot be applied",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "string",
+                    "description": "",
+                    "disabled": false
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks/selection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks",
+                    "selection"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"recommendationSessionId\": \"00000000-0000-0000-0000-000000000000\",\n  \"cashbackIds\": [\n    \"00000000-0000-0000-0000-000000000000\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Selection cannot be applied",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"string\",\n  \"message\": \"string\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ping",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ping"
+              ]
+            },
+            "description": ""
+          },
+          "response": [
+            {
+              "name": "200 Pong",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/ping",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ping"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "Pong",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "\"pong\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Progress",
+      "item": [
+        {
+          "name": "Get per-cashback and total savings stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "progress"
+              ],
+              "query": [
+                {
+                  "key": "clientId",
+                  "value": "0",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "period",
+                  "value": "string",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Progress stats",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "progress"
+                  ],
+                  "query": [
+                    {
+                      "key": "clientId",
+                      "value": "0",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "period",
+                      "value": "string",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Progress stats",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"totals\": {\n    \"totalSpent\": 0,\n    \"totalSaved\": 0,\n    \"spendOperations\": 0\n  },\n  \"items\": [\n    {\n      \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n      \"name\": \"string\",\n      \"engName\": \"string\",\n      \"totalSpent\": 0,\n      \"totalSaved\": 0,\n      \"spendOperations\": 0\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Spend",
+      "item": [
+        {
+          "name": "Record spend operation for selected cashback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "string",
+                "description": "",
+                "disabled": false
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cashbacks/:cashbackId/spend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cashbacks",
+                ":cashbackId",
+                "spend"
+              ],
+              "variable": [
+                {
+                  "key": "cashbackId",
+                  "value": "00000000-0000-0000-0000-000000000000",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"amountSpent\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Spend operation recorded and stats updated",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "string",
+                    "description": "",
+                    "disabled": false
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks/:cashbackId/spend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks",
+                    ":cashbackId",
+                    "spend"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"amountSpent\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Spend operation recorded and stats updated",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"event\": {\n    \"spendEventId\": \"00000000-0000-0000-0000-000000000000\",\n    \"clientId\": 0,\n    \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n    \"period\": \"string\",\n    \"amountSpent\": 0,\n    \"cashbackPercentApplied\": 0,\n    \"cashbackSaved\": 0,\n    \"spentAt\": \"2026-01-01T00:00:00Z\"\n  },\n  \"cashbackProgress\": {\n    \"cashbackId\": \"00000000-0000-0000-0000-000000000000\",\n    \"name\": \"string\",\n    \"engName\": \"string\",\n    \"totalSpent\": 0,\n    \"totalSaved\": 0,\n    \"spendOperations\": 0\n  },\n  \"totals\": {\n    \"totalSpent\": 0,\n    \"totalSaved\": 0,\n    \"spendOperations\": 0\n  }\n}"
+            },
+            {
+              "name": "409 Spend cannot be applied (not selected, exhausted hard cap, etc.)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "string",
+                    "description": "",
+                    "disabled": false
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/cashbacks/:cashbackId/spend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cashbacks",
+                    ":cashbackId",
+                    "spend"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cashbackId",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clientId\": 0,\n  \"period\": \"string\",\n  \"amountSpent\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Spend cannot be applied (not selected, exhausted hard cap, etc.)",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"code\": \"string\",\n  \"message\": \"string\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.example.com"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    }
+  ]
+}

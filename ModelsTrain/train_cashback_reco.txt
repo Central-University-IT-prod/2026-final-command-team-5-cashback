@@ -1,0 +1,1068 @@
+# Для чтения .xlsx: pip install openpyxl
+import os
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+try:
+    from IPython.display import display  # type: ignore
+except Exception:
+    def display(obj):
+        print(obj)
+
+warnings.filterwarnings("ignore")
+plt.rcParams["figure.figsize"] = (10, 5)
+
+DATA_DIR = Path("data")
+CB_PATH = DATA_DIR / "cb.csv"
+DANO_PATH = DATA_DIR / "dano.xlsx"
+VALIDATE_PATH = DATA_DIR / "validate_data" / "validate.csv"
+CATEGORY_RATE_ARTIFACT_PATH = Path("artifacts") / "category_rate_map.csv"
+FEATURES_MD = DATA_DIR / "dano_features.md"
+
+cb = pd.read_csv(CB_PATH)
+cb["hcb_month"] = pd.to_datetime(cb["hcb_month"], errors="coerce")
+cb["party_rk"] = pd.to_numeric(cb["party_rk"], errors="coerce")
+print("cb:", cb.shape)
+
+validate = pd.read_csv(VALIDATE_PATH)
+validate["hcb_month"] = pd.to_datetime(validate["hcb_month"], errors="coerce")
+validate["party_rk"] = pd.to_numeric(validate["party_rk"], errors="coerce")
+validate["gmv"] = pd.to_numeric(validate["gmv"], errors="coerce").fillna(0.0)
+validate = validate.dropna(subset=["party_rk", "hcb_month", "loyalty_cashback_category_nm"]).copy()
+validate["_valid_key"] = (
+    validate["party_rk"].astype("int64").astype(str)
+    + "|"
+    + validate["hcb_month"].dt.strftime("%Y-%m-%d")
+)
+valid_keys = set(validate["_valid_key"].unique())
+print("validate:", validate.shape, "| unique keys:", len(valid_keys))
+
+# Единый справочник ставок по категориям: median(cashback / gmv) по строкам cb с gmv > 0.
+cb_rate_base = cb.copy()
+cb_rate_base["gmv"] = pd.to_numeric(cb_rate_base["gmv"], errors="coerce")
+cb_rate_base["cashback"] = pd.to_numeric(cb_rate_base["cashback"], errors="coerce")
+cb_rate_base = cb_rate_base[cb_rate_base["gmv"] > 0].copy()
+cb_rate_base["rate"] = (cb_rate_base["cashback"] / cb_rate_base["gmv"]).replace([np.inf, -np.inf], np.nan)
+category_rate_df = (
+    cb_rate_base.dropna(subset=["loyalty_cashback_category_nm", "rate"])
+    .groupby("loyalty_cashback_category_nm", as_index=False)["rate"]
+    .median()
+)
+category_rate_map = dict(zip(category_rate_df["loyalty_cashback_category_nm"], category_rate_df["rate"]))
+
+missing_rate_categories = sorted(set(validate["loyalty_cashback_category_nm"]) - set(category_rate_map.keys()))
+if missing_rate_categories:
+    print(f"Категорий validate без rate в cb: {len(missing_rate_categories)}. Правило: rate=0.0")
+
+CATEGORY_RATE_ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
+category_rate_df.to_csv(CATEGORY_RATE_ARTIFACT_PATH, index=False)
+print("Saved rate dictionary:", CATEGORY_RATE_ARTIFACT_PATH)
+
+if DANO_PATH.exists():
+    dano = pd.read_excel(DANO_PATH, sheet_name=0)
+    dano["hcb_month"] = pd.to_datetime(dano["hcb_month"], errors="coerce")
+    # для мержа: client_id в dano = party_rk в cb
+    dano = dano.rename(columns={"client_id": "party_rk"})
+    dano["party_rk"] = pd.to_numeric(dano["party_rk"], errors="coerce")
+    if "client_id.1" in dano.columns:
+        dano = dano.drop(columns=["client_id.1"])
+    print("dano:", dano.shape)
+else:
+    dano = None
+    print("dano.xlsx не найден — обучаем только по cb (без контекста dano)")
+
+# Объединение: cb + dano; для общих колонок — если в cb NaN, а в dano не NaN, берём значение из dano
+if dano is not None:
+    merged_full = cb.merge(dano, on=["party_rk", "hcb_month"], how="left", suffixes=("_cb", "_dano"))
+    # Общие колонки (есть в обоих): coalesce — приоритет cb, заполняем из dano где cb NaN
+    overlap = [c for c in cb.columns if c not in ("party_rk", "hcb_month") and c in dano.columns]
+    for col in overlap:
+        col_cb, col_dano = col + "_cb", col + "_dano"
+        if col_cb in merged_full.columns and col_dano in merged_full.columns:
+            merged_full[col] = merged_full[col_cb].fillna(merged_full[col_dano])
+            merged_full = merged_full.drop(columns=[col_cb, col_dano])
+    print("Объединённая таблица (общие колонки: cb, при NaN подставляем dano):", merged_full.shape)
+else:
+    merged_full = cb.copy()
+    print("Используем только cb:", merged_full.shape)
+
+merged_full["_valid_key"] = (
+    merged_full["party_rk"].astype("Int64").astype(str)
+    + "|"
+    + pd.to_datetime(merged_full["hcb_month"], errors="coerce").dt.strftime("%Y-%m-%d")
+)
+merged = merged_full[~merged_full["_valid_key"].isin(valid_keys)].copy()
+print("Train source after excluding validate keys:", merged.shape)
+
+merged.head()
+
+# Таргет и ключевые поля
+print("[Target] Построение ranking-таргета chosen_flg")
+
+target_base = "active_flg"
+key_cols = ["party_rk", "hcb_month"]
+
+merged[target_base] = pd.to_numeric(merged[target_base], errors="coerce")
+merged["chosen_flg"] = np.where(merged[target_base].isna(), np.nan, 0.0)
+
+base = merged.dropna(subset=[target_base]).copy()
+base[target_base] = base[target_base].astype(int)
+active = base[base[target_base] == 1].copy()
+
+if active.empty:
+    raise ValueError("В данных нет active_flg=1; невозможно построить chosen_flg")
+
+# Важно: не используем offer_score в формировании таргета,
+# чтобы не вшивать feature напрямую в label.
+rank_features = []
+for c in ["cashback", "gmv"]:
+    if c in active.columns:
+        aux = f"__rank_{c}"
+        active[aux] = pd.to_numeric(active[c], errors="coerce").fillna(0.0)
+        rank_features.append(aux)
+
+active["__row_id"] = active.index.astype(np.int64)
+sort_cols = key_cols + rank_features + ["__row_id"]
+ascending = [True, True] + [False] * len(rank_features) + [True]
+
+primary = active.sort_values(sort_cols, ascending=ascending).drop_duplicates(subset=key_cols, keep="first")
+chosen_idx = primary["__row_id"].to_numpy(dtype=np.int64)
+merged.loc[chosen_idx, "chosen_flg"] = 1.0
+
+target = "chosen_flg"
+
+valid = merged[target].dropna()
+print("Таргет:", target)
+print(f"{target}: mean={valid.mean():.6f}, non-null={len(valid)}")
+print("Групп client-month:", merged.dropna(subset=[target]).groupby(key_cols).ngroups)
+print("Уникальные категории:", merged["loyalty_cashback_category_nm"].nunique())
+print(merged["loyalty_cashback_category_nm"].value_counts())
+
+# Доля активных по категориям
+active_by_cat = merged.dropna(subset=[target]).groupby("loyalty_cashback_category_nm").agg(
+    active_rate=(target, "mean"), count=(target, "count")
+).sort_values("active_rate", ascending=False)
+active_by_cat.head(10)
+
+# Пропуски в объединённой таблице (топ-15)
+print(merged.isnull().sum().sort_values(ascending=False).head(15))
+
+print("[Features 1/4] Выбор кандидатов признаков")
+
+# Жесткая анти-утечка: запрещаем post-event/label колонки.
+forbidden_exact = {
+    target,
+    "active_flg",
+    "chosen_flg",
+    "party_rk",
+    "hcb_month",
+    "gmv",
+    "cashback",
+    "cashback_amt",
+    "gmv_month",
+    "order_cnt",
+    "order_flg",
+    "gmv_online",
+    "gmv_offline",
+    "orders_online",
+    "orders_offline",
+}
+
+# Дополнительно режем suspicious текущего месяца
+forbidden_contains = ["__rank_", "_curr", "current_"]
+
+
+def looks_like_array(ser: pd.Series) -> bool:
+    return ser.dropna().astype(str).str.strip().str.startswith("[").any()
+
+
+def is_forbidden(col: str) -> bool:
+    if col in forbidden_exact:
+        return True
+    return any(tok in col for tok in forbidden_contains)
+
+
+candidates = [c for c in merged.columns if not is_forbidden(c)]
+arr_cols = [c for c in candidates if merged[c].dtype == object and looks_like_array(merged[c])]
+candidates = [c for c in candidates if c not in arr_cols]
+
+print("[Features 2/4] Разделение на num/cat")
+num_cols = [c for c in candidates if pd.api.types.is_numeric_dtype(merged[c])]
+cat_cols = [c for c in candidates if merged[c].dtype == object]
+
+# Явный whitelist безопасных офферных/исторических признаков
+base_num = [
+    c
+    for c in [
+        "offer_score",
+        "cb_percent",
+        "gmv_prev_3m",
+        "num_trnx_prev_3m",
+        "hcash_cashback_prev_3m",
+        "gmv_with_cb_prev_3m",
+    ]
+    if c in merged.columns and c not in forbidden_exact
+]
+
+# Добавляем только безопасные динамические признаки по шаблонам
+safe_dynamic_num = [
+    c
+    for c in num_cols
+    if (
+        c.startswith("lifestyle___")
+        or c.startswith("mb_session___")
+        or c.endswith("_prev_3m")
+        or c.endswith("_prev_6m")
+        or c.endswith("_prev_12m")
+    )
+    and c not in forbidden_exact
+]
+
+feature_num = []
+for c in base_num + safe_dynamic_num:
+    if c not in feature_num:
+        feature_num.append(c)
+
+feature_cat = [c for c in ["loyalty_cashback_category_nm"] if c in merged.columns]
+feature_cat += [
+    c
+    for c in cat_cols
+    if (c.startswith("soc_dem___") or c.startswith("segment") or c.startswith("product"))
+    and c not in feature_cat
+][:20]
+
+# Guardrail: финальная проверка от утечки
+bad_in_num = [c for c in feature_num if is_forbidden(c)]
+bad_in_cat = [c for c in feature_cat if is_forbidden(c)]
+if bad_in_num or bad_in_cat:
+    raise ValueError(f"Leaky features detected: num={bad_in_num}, cat={bad_in_cat}")
+
+print("[Features 3/4] Сборка model dataframe")
+meta_target_col = "meta_relevance_flg"
+
+# Meta-target должен отражать релевантность категории в месяце (активность клиента),
+# а не служебный признак доступности оффера active_flg.
+if "gmv" in merged.columns or "cashback" in merged.columns:
+    gmv_pos = (
+        pd.to_numeric(merged["gmv"], errors="coerce").fillna(0.0) > 0
+        if "gmv" in merged.columns
+        else pd.Series(False, index=merged.index)
+    )
+    cashback_pos = (
+        pd.to_numeric(merged["cashback"], errors="coerce").fillna(0.0) > 0
+        if "cashback" in merged.columns
+        else pd.Series(False, index=merged.index)
+    )
+    row_activity = (gmv_pos | cashback_pos).astype(np.float32)
+    group_cols = ["party_rk", "hcb_month", "loyalty_cashback_category_nm"]
+    merged[meta_target_col] = row_activity.groupby([merged[c] for c in group_cols]).transform("max")
+elif "active_flg" in merged.columns:
+    merged[meta_target_col] = (pd.to_numeric(merged["active_flg"], errors="coerce").fillna(0.0) > 0).astype(np.float32)
+else:
+    merged[meta_target_col] = pd.to_numeric(merged[target], errors="coerce").fillna(0.0)
+
+merged[meta_target_col] = np.where(
+    merged[target].isna(),
+    np.nan,
+    (pd.to_numeric(merged[meta_target_col], errors="coerce").fillna(0.0) > 0).astype(np.float32),
+)
+
+base_cols = ["party_rk", "hcb_month", target, meta_target_col, "loyalty_cashback_category_nm"]
+df = merged[base_cols + [c for c in feature_num + feature_cat if c not in base_cols]].dropna(subset=[target]).copy()
+df["hcb_month"] = pd.to_datetime(df["hcb_month"])
+print("Meta target for stacking:", meta_target_col)
+print("chosen_flg mean:", round(float(df[target].mean()), 6), "| meta_relevance_flg mean:", round(float(df[meta_target_col].mean()), 6))
+
+print("[Features 4/4] Нормализация типов")
+for c in feature_num:
+    # Keep dense numeric block in float32 to reduce peak RAM during pandas consolidations/sorts.
+    df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0).astype(np.float32)
+df[target] = pd.to_numeric(df[target], errors="coerce").fillna(0.0).astype(np.float32)
+df[meta_target_col] = pd.to_numeric(df[meta_target_col], errors="coerce").fillna(0.0).astype(np.float32)
+for c in feature_cat:
+    df[c] = df[c].astype("string").fillna("__MISSING__")
+
+print("Базовый датасет:", df.shape)
+print("num:", len(feature_num), "| cat:", len(feature_cat))
+print("Анти-leak guard OK")
+df[feature_num[:6] + feature_cat[:3] + [target]].head()
+
+from scipy.special import expit
+from scipy import sparse
+
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import roc_auc_score
+
+print("[1/8] Импорт моделей и библиотек")
+
+# optional imports для бустингов
+try:
+    import xgboost as xgb
+except Exception:
+    xgb = None
+
+try:
+    import catboost as cb
+except Exception:
+    cb = None
+
+try:
+    import lightgbm as lgb
+except Exception:
+    lgb = None
+
+print("[2/8] Построение исторических фичей (client, category) БЕЗ утечки")
+# История для обучения строится только на train-источнике (validate ключи уже исключены выше).
+df = df.sort_values(["party_rk", "loyalty_cashback_category_nm", "hcb_month"]).reset_index(drop=True)
+
+cc_month = (
+    df.groupby(["party_rk", "loyalty_cashback_category_nm", "hcb_month"], as_index=False)
+    .agg(
+        cc_rows_month=(target, "size"),
+        cc_active_sum_month=(target, "sum"),
+    )
+    .sort_values(["party_rk", "loyalty_cashback_category_nm", "hcb_month"])
+    .reset_index(drop=True)
+)
+cc_month["cc_active_rate_month"] = cc_month["cc_active_sum_month"] / cc_month["cc_rows_month"]
+
+cc_group = cc_month.groupby(["party_rk", "loyalty_cashback_category_nm"], sort=False)
+
+cc_month["client_cat_prev_cnt"] = cc_group.cumcount().astype(np.int32)
+prev_sum = cc_group["cc_active_sum_month"].shift(1).fillna(0).groupby(
+    [cc_month["party_rk"], cc_month["loyalty_cashback_category_nm"]], sort=False
+).cumsum()
+prev_rows = cc_group["cc_rows_month"].shift(1).fillna(0).groupby(
+    [cc_month["party_rk"], cc_month["loyalty_cashback_category_nm"]], sort=False
+).cumsum()
+
+cc_month["client_cat_prev_active_sum"] = prev_sum.astype(np.float32)
+cc_month["client_cat_prev_active_rate"] = np.where(prev_rows > 0, prev_sum / prev_rows, 0.0).astype(np.float32)
+
+a_rate_prev = cc_group["cc_active_rate_month"].shift(1)
+cc_month["client_cat_roll3_active_rate"] = (
+    a_rate_prev.groupby([cc_month["party_rk"], cc_month["loyalty_cashback_category_nm"]], sort=False)
+    .rolling(3, min_periods=1)
+    .mean()
+    .reset_index(level=[0, 1], drop=True)
+    .fillna(0.0)
+    .astype(np.float32)
+)
+cc_month["client_cat_roll6_active_rate"] = (
+    a_rate_prev.groupby([cc_month["party_rk"], cc_month["loyalty_cashback_category_nm"]], sort=False)
+    .rolling(6, min_periods=1)
+    .mean()
+    .reset_index(level=[0, 1], drop=True)
+    .fillna(0.0)
+    .astype(np.float32)
+)
+
+print("[3/8] Построение клиентских month-фичей БЕЗ утечки")
+c_month = (
+    df.groupby(["party_rk", "hcb_month"], as_index=False)
+    .agg(c_rows_month=(target, "size"), c_active_sum_month=(target, "sum"))
+    .sort_values(["party_rk", "hcb_month"])
+    .reset_index(drop=True)
+)
+c_month["c_active_rate_month"] = c_month["c_active_sum_month"] / c_month["c_rows_month"]
+
+c_group = c_month.groupby(["party_rk"], sort=False)
+c_month["client_prev_cnt"] = c_group.cumcount().astype(np.int32)
+
+c_prev_sum = c_group["c_active_sum_month"].shift(1).fillna(0).groupby(c_month["party_rk"], sort=False).cumsum()
+c_prev_rows = c_group["c_rows_month"].shift(1).fillna(0).groupby(c_month["party_rk"], sort=False).cumsum()
+
+c_month["client_prev_active_sum"] = c_prev_sum.astype(np.float32)
+c_month["client_prev_active_rate"] = np.where(c_prev_rows > 0, c_prev_sum / c_prev_rows, 0.0).astype(np.float32)
+
+c_rate_prev = c_group["c_active_rate_month"].shift(1)
+c_month["client_roll3_active_rate"] = (
+    c_rate_prev.groupby(c_month["party_rk"], sort=False)
+    .rolling(3, min_periods=1)
+    .mean()
+    .reset_index(level=0, drop=True)
+    .fillna(0.0)
+    .astype(np.float32)
+)
+
+print("[4/8] Recency-фича по последней активности (строго до текущего месяца)")
+cc_month["month_has_active"] = (cc_month["cc_active_sum_month"] > 0).astype(np.int8)
+cc_month["active_month_mark"] = cc_month["hcb_month"].where(cc_month["month_has_active"] == 1)
+cc_month["last_active_month_prev"] = (
+    cc_month.groupby(["party_rk", "loyalty_cashback_category_nm"], sort=False)["active_month_mark"]
+    .ffill()
+    .groupby([cc_month["party_rk"], cc_month["loyalty_cashback_category_nm"]], sort=False)
+    .shift(1)
+)
+
+months_delta = (cc_month["hcb_month"].dt.year - cc_month["last_active_month_prev"].dt.year) * 12 + (
+    cc_month["hcb_month"].dt.month - cc_month["last_active_month_prev"].dt.month
+)
+cc_month["client_cat_months_since_last_active"] = months_delta.fillna(99).astype(np.float32)
+
+cc_features = [
+    "party_rk",
+    "loyalty_cashback_category_nm",
+    "hcb_month",
+    "client_cat_prev_cnt",
+    "client_cat_prev_active_sum",
+    "client_cat_prev_active_rate",
+    "client_cat_roll3_active_rate",
+    "client_cat_roll6_active_rate",
+    "client_cat_months_since_last_active",
+]
+
+c_features = [
+    "party_rk",
+    "hcb_month",
+    "client_prev_cnt",
+    "client_prev_active_sum",
+    "client_prev_active_rate",
+    "client_roll3_active_rate",
+]
+
+df = df.merge(cc_month[cc_features], on=["party_rk", "loyalty_cashback_category_nm", "hcb_month"], how="left")
+df = df.merge(c_month[c_features], on=["party_rk", "hcb_month"], how="left")
+
+print("[4.1/8] Set-wise фичи внутри (client, month)")
+cm_group = df.groupby(["party_rk", "hcb_month"], sort=False)
+
+for col in ["offer_score", "cb_percent"]:
+    if col in df.columns:
+        base = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        cm_mean = cm_group[col].transform("mean").astype(np.float32)
+        cm_std = cm_group[col].transform("std").fillna(0.0).astype(np.float32)
+        cm_max = cm_group[col].transform("max").astype(np.float32)
+
+        df[f"{col}_cm_rank_pct"] = cm_group[col].rank(method="average", pct=True).astype(np.float32)
+        df[f"{col}_cm_gap_to_max"] = (cm_max - base).astype(np.float32)
+        df[f"{col}_cm_zscore"] = np.where(cm_std > 1e-8, (base - cm_mean) / cm_std, 0.0).astype(np.float32)
+
+print("[4.2/8] Исторические priors по категории (shift по месяцам)")
+cat_month = (
+    df.groupby(["loyalty_cashback_category_nm", "hcb_month"], as_index=False)
+    .agg(
+        cat_rows_month=(target, "size"),
+        cat_chosen_sum_month=(target, "sum"),
+    )
+    .sort_values(["loyalty_cashback_category_nm", "hcb_month"])
+    .reset_index(drop=True)
+)
+cat_month["cat_choice_rate_month"] = cat_month["cat_chosen_sum_month"] / cat_month["cat_rows_month"]
+
+cat_g = cat_month.groupby(["loyalty_cashback_category_nm"], sort=False)
+cat_prev_sum = cat_g["cat_chosen_sum_month"].shift(1).fillna(0).groupby(cat_month["loyalty_cashback_category_nm"], sort=False).cumsum()
+cat_prev_rows = cat_g["cat_rows_month"].shift(1).fillna(0).groupby(cat_month["loyalty_cashback_category_nm"], sort=False).cumsum()
+
+cat_month["cat_prev_chosen_sum"] = cat_prev_sum.astype(np.float32)
+cat_month["cat_prev_rows"] = cat_prev_rows.astype(np.float32)
+cat_month["cat_prev_choice_rate"] = np.where(cat_prev_rows > 0, cat_prev_sum / cat_prev_rows, 0.0).astype(np.float32)
+
+cat_rate_prev = cat_g["cat_choice_rate_month"].shift(1)
+cat_month["cat_roll3_choice_rate"] = (
+    cat_rate_prev.groupby(cat_month["loyalty_cashback_category_nm"], sort=False)
+    .rolling(3, min_periods=1)
+    .mean()
+    .reset_index(level=0, drop=True)
+    .fillna(0.0)
+    .astype(np.float32)
+)
+cat_month["cat_roll6_choice_rate"] = (
+    cat_rate_prev.groupby(cat_month["loyalty_cashback_category_nm"], sort=False)
+    .rolling(6, min_periods=1)
+    .mean()
+    .reset_index(level=0, drop=True)
+    .fillna(0.0)
+    .astype(np.float32)
+)
+
+df = df.merge(
+    cat_month[
+        [
+            "loyalty_cashback_category_nm",
+            "hcb_month",
+            "cat_prev_chosen_sum",
+            "cat_prev_rows",
+            "cat_prev_choice_rate",
+            "cat_roll3_choice_rate",
+            "cat_roll6_choice_rate",
+        ]
+    ],
+    on=["loyalty_cashback_category_nm", "hcb_month"],
+    how="left",
+)
+
+engineered_num = [
+    "client_cat_prev_cnt",
+    "client_cat_prev_active_sum",
+    "client_cat_prev_active_rate",
+    "client_cat_roll3_active_rate",
+    "client_cat_roll6_active_rate",
+    "client_prev_cnt",
+    "client_prev_active_sum",
+    "client_prev_active_rate",
+    "client_roll3_active_rate",
+    "client_cat_months_since_last_active",
+    "cat_prev_chosen_sum",
+    "cat_prev_rows",
+    "cat_prev_choice_rate",
+    "cat_roll3_choice_rate",
+    "cat_roll6_choice_rate",
+]
+
+for col in ["offer_score", "cb_percent"]:
+    if col in df.columns:
+        engineered_num.extend([f"{col}_cm_rank_pct", f"{col}_cm_gap_to_max", f"{col}_cm_zscore"])
+
+engineered_num = list(dict.fromkeys(engineered_num))
+for c in engineered_num:
+    df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0).astype(np.float32)
+
+feature_num = feature_num + [c for c in engineered_num if c not in feature_num]
+print("[4/8] Исторические + set-wise фичи добавлены:", len(engineered_num))
+
+print("[5/8] Train features + validate features")
+train_df = df.copy()
+X_train = train_df[feature_num + feature_cat]
+y_train = train_df[target].astype(int)
+y_meta_target = train_df[meta_target_col].fillna(0).astype(int)
+
+# Кандидаты теста: все категории из merged_full для ключей validate.
+eval_base_cols = ["party_rk", "hcb_month", "loyalty_cashback_category_nm"] + [
+    c for c in feature_num + feature_cat if c not in ["party_rk", "hcb_month", "loyalty_cashback_category_nm"]
+]
+eval_base_cols = [c for c in eval_base_cols if c in merged_full.columns]
+eval_df = merged_full.loc[merged_full["_valid_key"].isin(valid_keys), eval_base_cols].copy()
+eval_df["hcb_month"] = pd.to_datetime(eval_df["hcb_month"], errors="coerce")
+
+for c in feature_num:
+    if c not in eval_df.columns:
+        eval_df[c] = 0.0
+    eval_df[c] = pd.to_numeric(eval_df[c], errors="coerce").fillna(0.0).astype(np.float32)
+for c in feature_cat:
+    if c not in eval_df.columns:
+        eval_df[c] = "__MISSING__"
+    eval_df[c] = eval_df[c].astype("string").fillna("__MISSING__")
+
+# Подмешиваем train-only historical признаки в validate-кандидаты.
+eval_df = eval_df.merge(cc_month[cc_features], on=["party_rk", "loyalty_cashback_category_nm", "hcb_month"], how="left")
+eval_df = eval_df.merge(c_month[c_features], on=["party_rk", "hcb_month"], how="left")
+eval_df = eval_df.merge(
+    cat_month[
+        [
+            "loyalty_cashback_category_nm",
+            "hcb_month",
+            "cat_prev_chosen_sum",
+            "cat_prev_rows",
+            "cat_prev_choice_rate",
+            "cat_roll3_choice_rate",
+            "cat_roll6_choice_rate",
+        ]
+    ],
+    on=["loyalty_cashback_category_nm", "hcb_month"],
+    how="left",
+)
+
+eval_cm_group = eval_df.groupby(["party_rk", "hcb_month"], sort=False)
+for col in ["offer_score", "cb_percent"]:
+    if col in eval_df.columns:
+        base = pd.to_numeric(eval_df[col], errors="coerce").fillna(0.0)
+        cm_mean = eval_cm_group[col].transform("mean").astype(np.float32)
+        cm_std = eval_cm_group[col].transform("std").fillna(0.0).astype(np.float32)
+        cm_max = eval_cm_group[col].transform("max").astype(np.float32)
+
+        eval_df[f"{col}_cm_rank_pct"] = eval_cm_group[col].rank(method="average", pct=True).astype(np.float32)
+        eval_df[f"{col}_cm_gap_to_max"] = (cm_max - base).astype(np.float32)
+        eval_df[f"{col}_cm_zscore"] = np.where(cm_std > 1e-8, (base - cm_mean) / cm_std, 0.0).astype(np.float32)
+
+for c in engineered_num:
+    if c not in eval_df.columns:
+        eval_df[c] = 0.0
+    eval_df[c] = pd.to_numeric(eval_df[c], errors="coerce").fillna(0.0).astype(np.float32)
+
+eval_df = eval_df.dropna(subset=["party_rk", "hcb_month", "loyalty_cashback_category_nm"]).copy()
+X_eval = eval_df[feature_num + feature_cat]
+
+print("[6/8] Препроцессинг (scaler + one-hot)")
+preprocessor = ColumnTransformer(
+    [
+        ("num", StandardScaler(), feature_num),
+        ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=True), feature_cat),
+    ],
+    remainder="drop",
+)
+
+X_train_enc = preprocessor.fit_transform(X_train)
+X_eval_enc = preprocessor.transform(X_eval)
+
+print("[7/8] Сэмплирование train для обучения")
+FULL_TRAIN_MODE = True
+TREE_LIMIT = X_train_enc.shape[0] if FULL_TRAIN_MODE else 400_000
+LINEAR_LIMIT = X_train_enc.shape[0] if FULL_TRAIN_MODE else 1_200_000
+
+rng = np.random.RandomState(42)
+TREE_TRAIN_SAMPLE = min(TREE_LIMIT, X_train_enc.shape[0])
+LINEAR_TRAIN_SAMPLE = min(LINEAR_LIMIT, X_train_enc.shape[0])
+
+if TREE_TRAIN_SAMPLE == X_train_enc.shape[0]:
+    tree_idx = np.arange(X_train_enc.shape[0])
+else:
+    tree_idx = rng.choice(X_train_enc.shape[0], size=TREE_TRAIN_SAMPLE, replace=False)
+
+if LINEAR_TRAIN_SAMPLE == X_train_enc.shape[0]:
+    linear_idx = np.arange(X_train_enc.shape[0])
+else:
+    linear_idx = rng.choice(X_train_enc.shape[0], size=LINEAR_TRAIN_SAMPLE, replace=False)
+
+X_train_tree = X_train_enc[tree_idx]
+y_train_tree = y_train.iloc[tree_idx]
+X_train_linear = X_train_enc[linear_idx]
+y_train_linear = y_train.iloc[linear_idx]
+y_meta_linear = y_meta_target.iloc[linear_idx]
+
+print("[8/8] Подготовка test=validate")
+validate_truth = validate.groupby(["party_rk", "hcb_month"], sort=False)["loyalty_cashback_category_nm"].apply(set).to_dict()
+validate_key_count = len(validate_truth)
+
+eval_df = eval_df.reset_index(drop=True)
+eval_df["eval_row_id"] = np.arange(len(eval_df), dtype=np.int32)
+eval_group_indices = eval_df.groupby(["party_rk", "hcb_month"], sort=False)["eval_row_id"].apply(np.array).to_dict()
+
+available_eval_keys = [k for k in validate_truth.keys() if k in eval_group_indices and len(eval_group_indices[k]) > 0]
+
+# Бинарная разметка на validate-кандидатах для ROC-AUC: категория входит в ground truth key?
+_eval_keys_series = list(zip(eval_df["party_rk"], eval_df["hcb_month"]))
+y_eval_binary = np.array(
+    [
+        1 if cat in validate_truth.get(key, set()) else 0
+        for key, cat in zip(_eval_keys_series, eval_df["loyalty_cashback_category_nm"].astype(str))
+    ],
+    dtype=np.int32,
+)
+
+print("Train shape:", X_train_enc.shape)
+print("Validate candidates shape:", X_eval_enc.shape)
+print("Validate keys total:", validate_key_count, "| with features for scoring:", len(available_eval_keys))
+print("Test set = data/validate_data/validate.csv")
+
+print("[Model Setup] Подготовка быстрых ranking-метрик для test=validate.csv")
+
+def _avg_precision_from_binary_rel(rel_top_sorted: np.ndarray, k: int, positives_total: int) -> float:
+    rel_k = rel_top_sorted[:k]
+    if len(rel_k) == 0:
+        return 0.0
+    hits = np.cumsum(rel_k)
+    pos = np.arange(1, len(rel_k) + 1)
+    precision = hits / pos
+    denom = max(1, min(k, positives_total))
+    return float((precision * rel_k).sum() / denom)
+
+
+def ranking_metrics_validate(y_score: np.ndarray, k: int = 3):
+    ndcgs, hits, maps = [], [], []
+
+    for key in available_eval_keys:
+        idx = eval_group_indices[key]
+        gt_cats = validate_truth[key]
+        if len(idx) == 0 or len(gt_cats) == 0:
+            continue
+
+        group_slice = eval_df.iloc[idx]
+        order_local = np.argsort(-y_score[idx])
+        ranked = group_slice.iloc[order_local]["loyalty_cashback_category_nm"].astype(str).to_numpy()
+
+        rel = np.array([1.0 if cat in gt_cats else 0.0 for cat in ranked], dtype=np.float32)
+        rel_k = rel[:k]
+
+        hit_k = float(rel_k.sum() > 0)
+
+        discounts = 1.0 / np.log2(np.arange(2, k + 2))
+        dcg = float((rel_k * discounts[: len(rel_k)]).sum()) if len(rel_k) > 0 else 0.0
+        ideal_len = min(k, len(gt_cats))
+        ideal_rel = np.ones(ideal_len, dtype=np.float32)
+        idcg_len = min(ideal_len, len(discounts))
+        idcg = float((ideal_rel[:idcg_len] * discounts[:idcg_len]).sum()) if idcg_len > 0 else 0.0
+        ndcg_k = float(dcg / idcg) if idcg > 0 else 0.0
+
+        map_k = _avg_precision_from_binary_rel(rel, k=k, positives_total=len(gt_cats))
+
+        ndcgs.append(ndcg_k)
+        hits.append(hit_k)
+        maps.append(map_k)
+
+    return {
+        f"ndcg@{k}": float(np.mean(ndcgs)) if ndcgs else np.nan,
+        f"hitrate@{k}": float(np.mean(hits)) if hits else np.nan,
+        f"map@{k}": float(np.mean(maps)) if maps else np.nan,
+        "groups_used": int(len(ndcgs)),
+    }
+
+
+class RidgeProbaWrapper:
+    def __init__(self, ridge_model):
+        self.ridge_model = ridge_model
+
+    def get_params(self, deep=True):
+        return {"ridge_model": self.ridge_model}
+
+    def set_params(self, **params):
+        if "ridge_model" in params:
+            self.ridge_model = params["ridge_model"]
+        return self
+
+    def fit(self, X, y):
+        self.ridge_model.fit(X, y)
+        return self
+
+    def predict_proba(self, X):
+        margin = self.ridge_model.decision_function(X)
+        p1 = expit(margin)
+        return np.column_stack([1 - p1, p1])
+
+
+print("[Model Setup] Конфигурирование моделей")
+# Временный режим: оставляем только линейные базовые модели.
+scale_pos = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
+
+models = {
+    "logreg": LogisticRegression(max_iter=3000, class_weight="balanced", random_state=42),
+    "ridge": RidgeProbaWrapper(RidgeClassifier(class_weight="balanced", random_state=42)),
+}
+
+print("[Model Setup] Модели в бенчмарке:", list(models.keys()))
+
+print("[Train] Старт обучения базовых моделей")
+model_fitted = {}
+model_test_proba = {}
+rows = []
+
+X_eval_dense = X_eval_enc.toarray() if sparse.issparse(X_eval_enc) else X_eval_enc
+
+for i, (name, estimator) in enumerate(models.items(), start=1):
+    print(f"[Train {i}/{len(models)}] {name}: подготовка выборки")
+    use_tree_sample = name in {"rf", "xgb", "catboost", "lgbm"}
+
+    if use_tree_sample:
+        X_fit = X_train_tree
+        y_fit = y_train_tree
+    else:
+        X_fit = X_train_linear
+        y_fit = y_train_linear
+
+    if name == "catboost" and sparse.issparse(X_fit):
+        X_fit_local = X_fit.toarray()
+        X_eval_local = X_eval_dense
+    else:
+        X_fit_local = X_fit
+        X_eval_local = X_eval_enc
+
+    print(f"[Train {i}/{len(models)}] {name}: fit")
+    estimator.fit(X_fit_local, y_fit)
+    model_fitted[name] = estimator
+
+    print(f"[Train {i}/{len(models)}] {name}: predict + validate metrics")
+    p = estimator.predict_proba(X_eval_local)[:, 1]
+    model_test_proba[name] = p
+
+    roc = roc_auc_score(y_eval_binary, p)
+    rank_m = ranking_metrics_validate(p, k=3)
+
+    rows.append(
+        {
+            "model": name,
+            "roc_auc": roc,
+            "ndcg@3": rank_m["ndcg@3"],
+            "hitrate@3": rank_m["hitrate@3"],
+            "map@3": rank_m["map@3"],
+            "groups_used": rank_m["groups_used"],
+        }
+    )
+    print(
+        f"[Train {i}/{len(models)}] {name}: done | roc_auc={roc:.6f} | ndcg@3={rank_m['ndcg@3']:.6f}"
+    )
+
+metrics_table = pd.DataFrame(rows).sort_values("ndcg@3", ascending=False).reset_index(drop=True)
+print("[Train] Метрики базовых моделей на test=validate.csv:")
+display(metrics_table)
+
+print("[Stacking] Обучение метамодели на out-of-fold предсказаниях (без утечки)")
+from sklearn.model_selection import KFold
+from sklearn.base import clone
+
+meta_feature_order = list(model_fitted.keys())
+
+
+def _predict_model_proba(name: str, model, X_enc, X_dense=None):
+    x_input = X_enc
+    if name == "catboost" and sparse.issparse(x_input):
+        x_input = X_dense if X_dense is not None else x_input.toarray()
+    return model.predict_proba(x_input)[:, 1]
+
+
+def build_meta_matrix(X_enc, feature_order, X_dense=None):
+    if len(feature_order) != len(set(feature_order)):
+        raise ValueError("meta_feature_order contains duplicates")
+    cols = []
+    for name in feature_order:
+        if name not in model_fitted:
+            raise KeyError(f"Model '{name}' not found in fitted models")
+        p_col = _predict_model_proba(name, model_fitted[name], X_enc, X_dense=X_dense)
+        cols.append(p_col)
+    X_meta = np.column_stack(cols)
+    if X_meta.shape[1] != len(feature_order):
+        raise ValueError("Meta feature matrix width does not match meta_feature_order")
+    return X_meta
+
+
+# Out-of-fold предсказания базовых моделей для обучения метамодели (анти-leak).
+META_CV = 5
+META_TRAIN_MAX = 400_000
+kf = KFold(n_splits=META_CV, shuffle=True, random_state=42)
+n_models = len(meta_feature_order)
+oof_preds = np.zeros((X_train_linear.shape[0], n_models))
+
+for fold_idx, (train_idx, val_idx) in enumerate(kf.split(X_train_linear)):
+    print(f"[Stacking] OOF fold {fold_idx + 1}/{META_CV}")
+    X_fold_train = X_train_linear[train_idx]
+    y_fold_train = y_train_linear.iloc[train_idx]
+    X_fold_val = X_train_linear[val_idx]
+    X_fold_val_dense = X_fold_val.toarray() if sparse.issparse(X_fold_val) else X_fold_val
+    for j, name in enumerate(meta_feature_order):
+        est = clone(model_fitted[name])
+        if name == "catboost":
+            X_ft = X_fold_train.toarray() if sparse.issparse(X_fold_train) else X_fold_train
+            est.fit(X_ft, y_fold_train)
+            oof_preds[val_idx, j] = est.predict_proba(X_fold_val_dense)[:, 1]
+        else:
+            est.fit(X_fold_train, y_fold_train)
+            oof_preds[val_idx, j] = est.predict_proba(X_fold_val)[:, 1]
+
+rng_meta = np.random.RandomState(123)
+if X_train_linear.shape[0] > META_TRAIN_MAX:
+    meta_idx = rng_meta.choice(X_train_linear.shape[0], size=META_TRAIN_MAX, replace=False)
+else:
+    meta_idx = np.arange(X_train_linear.shape[0])
+
+X_meta_train = oof_preds[meta_idx]
+y_meta_train = y_meta_linear.iloc[meta_idx].to_numpy()
+meta_model = LogisticRegression(max_iter=3000, class_weight="balanced", random_state=42)
+meta_model.fit(X_meta_train, y_meta_train)
+
+print("[Stacking] Meta target:", meta_target_col, "| positive share:", round(float(np.mean(y_meta_train)), 6))
+print("[Stacking] Meta feature order:", meta_feature_order)
+
+
+def ensemble_predict_proba(X_enc):
+    X_dense = X_enc.toarray() if sparse.issparse(X_enc) else X_enc
+    X_meta = build_meta_matrix(X_enc, meta_feature_order, X_dense=X_dense)
+
+    expected_cols = getattr(meta_model, "n_features_in_", len(meta_feature_order))
+    if X_meta.shape[1] != expected_cols:
+        raise ValueError(
+            f"Meta feature width mismatch: expected {expected_cols}, got {X_meta.shape[1]}"
+        )
+
+    return meta_model.predict_proba(X_meta)[:, 1]
+
+
+print("[Stacking] Предсказание на test=validate.csv")
+y_ens_proba = ensemble_predict_proba(X_eval_enc)
+print("[Stacking] Расчет метрик")
+ens_roc = roc_auc_score(y_eval_binary, y_ens_proba)
+ens_rank = ranking_metrics_validate(y_ens_proba, k=3)
+
+print("Meta model:", meta_model.__class__.__name__)
+print("ROC-AUC:", round(ens_roc, 6))
+print("NDCG@3:", round(ens_rank["ndcg@3"], 6), "| HitRate@3:", round(ens_rank["hitrate@3"], 6), "| MAP@3:", round(ens_rank["map@3"], 6))
+print("Groups used:", ens_rank["groups_used"])
+
+ensemble_row = pd.DataFrame(
+    [
+        {
+            "model": "stacking_meta",
+            "roc_auc": ens_roc,
+            "ndcg@3": ens_rank["ndcg@3"],
+            "hitrate@3": ens_rank["hitrate@3"],
+            "map@3": ens_rank["map@3"],
+            "groups_used": ens_rank["groups_used"],
+        }
+    ]
+)
+
+print("\n[Stacking] Сравнение с метамоделью (test = validate.csv):")
+display(pd.concat([metrics_table, ensemble_row], ignore_index=True).sort_values("ndcg@3", ascending=False))
+
+print("[Stacking] Feature importance метамодели")
+
+if not hasattr(meta_model, "coef_"):
+    raise TypeError(f"meta_model={meta_model.__class__.__name__} не поддерживает coef_")
+
+coef = np.asarray(meta_model.coef_).reshape(-1)
+if coef.shape[0] != len(meta_feature_order):
+    raise ValueError(
+        f"Число коэффициентов ({coef.shape[0]}) не совпадает с meta_feature_order ({len(meta_feature_order)})"
+    )
+
+meta_importance = pd.DataFrame(
+    {
+        "base_model": meta_feature_order,
+        "coef": coef,
+    }
+)
+meta_importance["abs_coef"] = meta_importance["coef"].abs()
+meta_importance["trust_share"] = np.where(
+    meta_importance["abs_coef"].sum() > 0,
+    meta_importance["abs_coef"] / meta_importance["abs_coef"].sum(),
+    0.0,
+)
+meta_importance["effect"] = np.where(meta_importance["coef"] >= 0, "supports", "suppresses")
+meta_importance = meta_importance.sort_values("abs_coef", ascending=False).reset_index(drop=True)
+
+print("Intercept:", round(float(np.ravel(meta_model.intercept_)[0]), 6))
+print("Больше доверие = выше trust_share (по |coef|).")
+display(meta_importance)
+
+
+print("[Inference] Инициализация функций скоринга")
+
+def score_pairs(pairs_df: pd.DataFrame) -> np.ndarray:
+    """Скор пары (клиент, оффер) = P(active_flg=1) stacking-метамодели."""
+    X_pairs = pairs_df[feature_num + feature_cat].copy()
+    for c in feature_num:
+        X_pairs[c] = pd.to_numeric(X_pairs[c], errors="coerce").fillna(0.0)
+    for c in feature_cat:
+        X_pairs[c] = X_pairs[c].astype("string").fillna("__MISSING__")
+    X_enc = preprocessor.transform(X_pairs)
+    return ensemble_predict_proba(X_enc)
+
+
+def rank_categories_for_client_month(client_id, month, top_k=10):
+    """Ранжирование категорий для конкретного клиента и месяца."""
+    month = pd.to_datetime(month)
+    subset = df[(df["party_rk"] == client_id) & (df["hcb_month"] == month)].copy()
+    if subset.empty:
+        return subset
+    subset["score"] = score_pairs(subset)
+    cols = ["party_rk", "hcb_month", "loyalty_cashback_category_nm", "score"]
+    return subset.sort_values("score", ascending=False)[cols].head(top_k)
+
+
+def best_supermarket_percent(base_row: pd.DataFrame, pct_range=range(1, 18)):
+    """Подбор ставки % для категории «Супермаркеты» по максимуму вероятности."""
+    if "cb_percent" not in feature_num:
+        return None, None
+
+    row = base_row.iloc[[0]].copy()
+    row["loyalty_cashback_category_nm"] = "Супермаркеты"
+
+    best_pct, best_score = None, -1.0
+    for pct in pct_range:
+        row["cb_percent"] = float(pct)
+        score = float(score_pairs(row)[0])
+        if score > best_score:
+            best_pct, best_score = pct, score
+
+    return best_pct, best_score
+
+print("[Demo] Поиск клиента с несколькими категориями")
+sample_key = (
+    df.groupby(["party_rk", "hcb_month"]).size().reset_index(name="n").query("n > 1").head(1)
+)
+
+if not sample_key.empty:
+    cid = sample_key.iloc[0]["party_rk"]
+    mth = sample_key.iloc[0]["hcb_month"]
+    print("[Demo] Ранжирование категорий")
+    print("Топ категорий для клиента:", cid, "месяц:", mth.date())
+    display(rank_categories_for_client_month(cid, mth, top_k=10))
+
+    print("[Demo] Подбор ставки для Супермаркетов")
+    base = df[(df["party_rk"] == cid) & (df["hcb_month"] == mth)].head(1)
+    if not base.empty:
+        best_pct, best_score = best_supermarket_percent(base)
+        print("Рекомендованный cb_percent для 'Супермаркеты':", best_pct, "| score:", round(best_score, 6))
+else:
+    print("Не найден пример клиента с несколькими категориями в одном месяце.")
+
+print("[Export] Сохранение артефактов модели")
+import json
+from datetime import datetime
+import joblib
+
+ARTIFACTS_DIR = Path("artifacts")
+ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+
+serializable_models = {}
+for name, model in model_fitted.items():
+    if hasattr(model, "ridge_model"):
+        serializable_models[name] = model.ridge_model
+    else:
+        serializable_models[name] = model
+
+bundle = {
+    "preprocessor": preprocessor,
+    "models": serializable_models,
+    "meta_model": meta_model,
+    "meta_feature_order": meta_feature_order,
+    "meta_target_col": meta_target_col,
+    "feature_num": feature_num,
+    "feature_cat": feature_cat,
+    "target": target,
+    "created_at": datetime.utcnow().isoformat() + "Z",
+}
+
+bundle_path = ARTIFACTS_DIR / "cashback_reco_bundle.joblib"
+meta_path = ARTIFACTS_DIR / "cashback_reco_metadata.json"
+
+joblib.dump(bundle, bundle_path)
+meta = {
+    "bundle_path": str(bundle_path),
+    "target": target,
+    "meta_target_col": meta_target_col,
+    "models": list(serializable_models.keys()),
+    "meta_feature_order": meta_feature_order,
+    "feature_num_count": len(feature_num),
+    "feature_cat_count": len(feature_cat),
+    "created_at": bundle["created_at"],
+}
+meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+print("[Export] Bundle:", bundle_path)
+print("[Export] Metadata:", meta_path)
+print("[Export] Done")
+
+print("[Metrics] Saving cashback recommender metrics for DVC")
+
+import json
+from pathlib import Path
+
+ARTIFACTS_DIR = Path("artifacts")
+ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+
+# Expected to be defined earlier in the notebook after stacking evaluation
+# ens_roc: float
+# ens_rank: dict with keys ndcg@3, hitrate@3, map@3, groups_used
+
+metrics = {
+    "stacking_meta": {
+        "roc_auc": float(ens_roc),
+        "ndcg@3": float(ens_rank["ndcg@3"]),
+        "hitrate@3": float(ens_rank["hitrate@3"]),
+        "map@3": float(ens_rank["map@3"]),
+        "groups_used": int(ens_rank["groups_used"]),
+    }
+}
+
+metrics_path = ARTIFACTS_DIR / "cashback_reco_metrics.json"
+metrics_path.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+print("[Metrics] Saved:", metrics_path)

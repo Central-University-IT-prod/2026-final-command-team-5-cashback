@@ -1,0 +1,173 @@
+services:
+  postgres:
+    image: postgres:16
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: testdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend-network
+    env_file:
+      - backend/src/main/.env
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    expose:
+      - "8080"
+    env_file:
+      - backend/src/main/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_HOST: postgres
+      MODEL_SERVICE_URL: http://model-service:8000
+      LOG_PATH: /var/log/backend
+    volumes:
+      - backend-logs:/var/log/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      model-service:
+        condition: service_healthy
+    networks:
+      - backend-network
+
+  model-service:
+    build:
+      context: ./ModelsTrain
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    restart: unless-stopped
+    expose:
+      - "80"
+    depends_on:
+      - backend
+    networks:
+      - backend-network
+
+  caddy:
+    image: caddy:2.10-alpine
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - backend-network
+
+  loki:
+    image: grafana/loki:3.3.0
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3100/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend-network
+
+  promtail:
+    image: grafana/promtail:3.3.0
+    platform: linux/amd64
+    restart: unless-stopped
+    volumes:
+      - ./promtail/promtail-config.yaml:/etc/promtail/config.yaml:ro
+      - backend-logs:/var/log/backend:ro
+    command: -config.file=/etc/promtail/config.yaml
+    depends_on:
+      - loki
+    networks:
+      - backend-network
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    platform: linux/amd64
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+      - --web.external-url=https://example.com/prometheus
+      - --web.route-prefix=/
+    depends_on:
+      - backend
+    networks:
+      - backend-network
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://example.com/grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_healthy
+    networks:
+      - backend-network
+
+volumes:
+  backend-logs:
+  loki-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  backend-network:
+    driver: bridge

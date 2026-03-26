@@ -1,0 +1,33 @@
+{
+  "model_type": "stacking_regressor",
+  "base_estimators": [
+    "catboost",
+    "histgb",
+    "ridge",
+    "elastic"
+  ],
+  "test_set": "data\\validate_data\\validate.csv",
+  "test_ground_truth": "cashback_approx = gmv * category_rate_from_cb_csv",
+  "mae_amount_all_validate_rows_with_features": 172.1463724947864,
+  "mae_amount_if_nonzero_validate": 270.3063491164028,
+  "feature_cols": [
+    "offer_score",
+    "gmv_prev_3m",
+    "num_trnx_prev_3m",
+    "hcash_cashback_prev_3m",
+    "gmv_with_cb_prev_3m",
+    "cb_percent",
+    "lifestyle___super_cnt_30",
+    "lifestyle___super_cnt_90",
+    "lifestyle___super_sum_30",
+    "lifestyle___super_sum_90",
+    "lifestyle___super_last_order_days_ago",
+    "mb_session___cnt_90",
+    "mb_session___duration_sec_sum_90",
+    "mb_session___min_days_ago",
+    "loyalty_cashback_category_nm",
+    "soc_dem___gender_cd",
+    "soc_dem___age_bucket",
+    "soc_dem___income_bucket"
+  ]
+}

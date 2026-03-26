@@ -1,0 +1,38 @@
+stages:
+  build_reference_merged:
+    desc: "cb.csv + dano.xlsx -> data/reference_merged.csv (feature engineering)"
+    cmd: |
+      .venv\Scripts\python scripts/build_reference_merged.py
+    deps:
+      - data/cb.csv
+      - data/dano.xlsx
+      - scripts/build_reference_merged.py
+    outs:
+      - data/reference_merged.csv
+
+  train_cashback_reco:
+    desc: "Train cashback ranking model from extracted script"
+    cmd: |
+      .venv\Scripts\python train_cashback_reco.txt
+    deps:
+      - train_cashback_reco.txt
+      - data/reference_merged.csv
+    outs:
+      - artifacts/cashback_reco_bundle.joblib
+      - artifacts/cashback_reco_metadata.json
+      - artifacts/category_rate_map.csv
+    metrics:
+      - artifacts/cashback_reco_metrics.json
+
+  train_client_budget_predictor:
+    desc: "Train client budget predictor from extracted script"
+    cmd: |
+      .venv\Scripts\python train_client_budget_predictor.py
+    deps:
+      - train_client_budget_predictor.py
+      - data/reference_merged.csv
+    outs:
+      - artifacts/client_budget_predictor_bundle.joblib
+    metrics:
+      - artifacts/client_budget_predictor_metadata.json
+

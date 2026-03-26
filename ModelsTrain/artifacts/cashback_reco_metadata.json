@@ -1,0 +1,16 @@
+{
+  "bundle_path": "artifacts\\cashback_reco_bundle.joblib",
+  "target": "chosen_flg",
+  "meta_target_col": "meta_relevance_flg",
+  "models": [
+    "logreg",
+    "ridge"
+  ],
+  "meta_feature_order": [
+    "logreg",
+    "ridge"
+  ],
+  "feature_num_count": 51,
+  "feature_cat_count": 6,
+  "created_at": "2026-03-16T12:17:41.749617Z"
+}
